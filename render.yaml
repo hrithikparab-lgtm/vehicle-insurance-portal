@@ -12,7 +12,7 @@ services:
   - type: web
     name: vehicle-insurance-api
     runtime: node
-    plan: starter
+    plan: free               # $0/mo — spins down after 15 min idle (~30-60s cold start). Bump to "starter" for always-on.
     rootDir: backend
     buildCommand: npm install
     startCommand: npm start
@@ -25,7 +25,7 @@ services:
           name: vehicle-insurance-db
           property: connectionString
       - key: FRONTEND_ORIGIN
-        sync: false        # set to static site URL after first deploy
+        value: https://vehicle-insurance-web.onrender.com   # update if Render appends a suffix to the name
       - key: ANTHROPIC_API_KEY
         sync: false        # set in Render dashboard — get from console.anthropic.com
 
@@ -38,7 +38,7 @@ services:
     staticPublishPath: dist
     envVars:
       - key: VITE_API_BASE
-        sync: false        # set to API service URL
+        value: https://vehicle-insurance-api.onrender.com   # baked in at build time — update + rebuild if the API URL differs
     routes:
       - type: rewrite
         source: /*

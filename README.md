@@ -79,7 +79,12 @@ Then run the migration once against the Render DB (Render Shell or locally with 
 external `DATABASE_URL`): `npm run migrate`.
 
 ### Notes for the demo
-- Put the API on at least a **Starter** instance so the first request doesn't cold-start-timeout.
+- The blueprint runs the API on Render's **Free** instance ($0/mo). It spins down after
+  ~15 min of inactivity and takes ~30-60s to cold-start on the next request — fine for a
+  demo, but bump `plan: free` to `plan: starter` in `render.yaml` (~$7/mo) if you need it
+  always-on. **Heads up:** Render's free Postgres expires 30 days after creation (then a
+  14-day grace period before the data is deleted), so export anything you want to keep, or
+  upgrade the DB before then.
 - The premium rates are **reference placeholders** modelled on the IRDAI TP structure —
   replace `config/rates.js` with the client's real tables when available.
 - This is a POC: payment is simulated (no gateway), and policy PDFs are demo documents.
