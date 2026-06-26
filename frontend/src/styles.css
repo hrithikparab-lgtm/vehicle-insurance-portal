@@ -1,0 +1,253 @@
+/* ============================================================
+   Motor Insurance Portal — design system
+   Direction: deep ink-navy + confident amber accent.
+   Clean, precise, trustworthy. Signature: journey stepper rail.
+   ============================================================ */
+
+:root {
+  --ink: #0f1b2d;          /* deep navy, primary surface text */
+  --ink-soft: #3a4a61;
+  --paper: #f7f8fa;        /* app background */
+  --card: #ffffff;
+  --line: #e3e7ee;         /* hairline borders */
+  --amber: #e8a33d;        /* primary accent */
+  --amber-deep: #c8862a;
+  --green: #2f8f5b;        /* success / active policy */
+  --red: #c0392b;          /* errors / damage flags */
+  --muted: #7a8699;
+
+  --radius: 12px;
+  --shadow: 0 1px 2px rgba(15,27,45,.06), 0 8px 24px rgba(15,27,45,.05);
+
+  --display: "Söhne", "Inter", system-ui, -apple-system, sans-serif;
+  --body: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+
+* { box-sizing: border-box; }
+
+html, body, #root { height: 100%; margin: 0; }
+
+body {
+  font-family: var(--body);
+  background: var(--paper);
+  color: var(--ink);
+  -webkit-font-smoothing: antialiased;
+  line-height: 1.5;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * { animation: none !important; transition: none !important; }
+}
+
+/* ---- Layout shell ---- */
+.shell { display: flex; min-height: 100vh; }
+
+.rail {
+  width: 280px;
+  background: var(--ink);
+  color: #fff;
+  padding: 32px 24px;
+  flex-shrink: 0;
+  position: sticky;
+  top: 0;
+  height: 100vh;
+}
+.rail__brand {
+  font-family: var(--display);
+  font-weight: 700;
+  font-size: 18px;
+  letter-spacing: -0.01em;
+  margin-bottom: 4px;
+}
+.rail__brand span { color: var(--amber); }
+.rail__sub { color: #8595ad; font-size: 12px; margin-bottom: 40px; }
+
+/* ---- Journey stepper (signature element) ---- */
+.steps { list-style: none; padding: 0; margin: 0; }
+.step {
+  display: flex;
+  gap: 14px;
+  align-items: flex-start;
+  padding: 14px 0;
+  position: relative;
+  cursor: pointer;
+  color: #8595ad;
+  transition: color .2s;
+}
+.step:hover { color: #c9d3e3; }
+.step__num {
+  width: 28px; height: 28px;
+  border-radius: 50%;
+  border: 1.5px solid #2c3d56;
+  display: grid; place-items: center;
+  font-size: 12px; font-weight: 600;
+  flex-shrink: 0;
+  transition: all .25s;
+}
+.step:not(:last-child)::before {
+  content: "";
+  position: absolute;
+  left: 13.5px; top: 42px; bottom: 0;
+  width: 1.5px;
+  background: #2c3d56;
+}
+.step.active { color: #fff; }
+.step.active .step__num {
+  background: var(--amber);
+  border-color: var(--amber);
+  color: var(--ink);
+}
+.step.done .step__num {
+  background: transparent;
+  border-color: var(--amber);
+  color: var(--amber);
+}
+.step__label { font-size: 14px; font-weight: 500; padding-top: 4px; }
+.step__hint { font-size: 11px; color: #6b7a93; }
+
+/* ---- Main content ---- */
+.main { flex: 1; padding: 48px 56px; max-width: 920px; }
+.page-eyebrow {
+  font-size: 12px; font-weight: 600; letter-spacing: 0.08em;
+  text-transform: uppercase; color: var(--amber-deep); margin-bottom: 8px;
+}
+.page-title {
+  font-family: var(--display);
+  font-size: 30px; font-weight: 700; letter-spacing: -0.02em;
+  margin: 0 0 8px;
+}
+.page-desc { color: var(--ink-soft); margin: 0 0 32px; max-width: 56ch; }
+
+/* ---- Cards ---- */
+.card {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 24px;
+  box-shadow: var(--shadow);
+}
+.card + .card { margin-top: 20px; }
+.card__title { font-size: 15px; font-weight: 600; margin: 0 0 16px; }
+
+/* ---- Forms ---- */
+.grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+.field { display: flex; flex-direction: column; gap: 6px; }
+.field label { font-size: 13px; font-weight: 500; color: var(--ink-soft); }
+.field input, .field select {
+  font: inherit; font-size: 14px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: #fff;
+  transition: border-color .15s, box-shadow .15s;
+}
+.field input:focus, .field select:focus {
+  outline: none;
+  border-color: var(--amber);
+  box-shadow: 0 0 0 3px rgba(232,163,61,.15);
+}
+
+/* ---- Checkboxes (addons) ---- */
+.addons { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.addon {
+  display: flex; align-items: center; gap: 10px;
+  padding: 12px 14px; border: 1px solid var(--line);
+  border-radius: 8px; cursor: pointer; font-size: 14px;
+  transition: border-color .15s, background .15s;
+}
+.addon:hover { border-color: #cfd6e2; }
+.addon.checked { border-color: var(--amber); background: #fdf8ef; }
+.addon input { accent-color: var(--amber-deep); }
+
+/* ---- Buttons ---- */
+.btn {
+  font: inherit; font-weight: 600; font-size: 14px;
+  padding: 12px 22px; border-radius: 8px;
+  border: none; cursor: pointer;
+  transition: transform .08s, background .15s, opacity .15s;
+}
+.btn:active { transform: translateY(1px); }
+.btn--primary { background: var(--amber); color: var(--ink); }
+.btn--primary:hover { background: var(--amber-deep); color: #fff; }
+.btn--ghost { background: transparent; color: var(--ink); border: 1px solid var(--line); }
+.btn--ghost:hover { border-color: var(--ink-soft); }
+.btn:disabled { opacity: .5; cursor: not-allowed; }
+.btn-row { display: flex; gap: 12px; margin-top: 24px; align-items: center; }
+
+/* ---- Quote result panel ---- */
+.result {
+  background: var(--ink); color: #fff;
+  border-radius: var(--radius); padding: 28px;
+  position: sticky; top: 48px;
+}
+.result__total { font-size: 13px; color: #8595ad; }
+.result__amount {
+  font-family: var(--display);
+  font-size: 38px; font-weight: 700; letter-spacing: -0.02em;
+  margin: 4px 0 4px;
+}
+.result__amount small { font-size: 16px; color: var(--amber); font-weight: 600; }
+.result__row {
+  display: flex; justify-content: space-between;
+  padding: 9px 0; font-size: 13px;
+  border-top: 1px solid #1f2f47;
+}
+.result__row span:first-child { color: #8595ad; }
+.result__row.discount span:last-child { color: var(--amber); }
+
+.layout-2col { display: grid; grid-template-columns: 1fr 320px; gap: 28px; align-items: start; }
+
+/* ---- Upload dropzones ---- */
+.drop {
+  border: 1.5px dashed var(--line);
+  border-radius: var(--radius);
+  padding: 28px; text-align: center;
+  cursor: pointer; transition: border-color .15s, background .15s;
+}
+.drop:hover { border-color: var(--amber); background: #fdfaf4; }
+.drop__icon { font-size: 26px; }
+.drop__label { font-weight: 600; margin-top: 8px; }
+.drop__hint { font-size: 12px; color: var(--muted); margin-top: 2px; }
+.drop input { display: none; }
+
+/* ---- Extraction result ---- */
+.kv { display: grid; grid-template-columns: 160px 1fr; gap: 8px 16px; font-size: 14px; }
+.kv dt { color: var(--muted); }
+.kv dd { margin: 0; font-weight: 500; }
+
+/* ---- Badges & flags ---- */
+.badge {
+  display: inline-flex; align-items: center; gap: 6px;
+  font-size: 12px; font-weight: 600;
+  padding: 4px 10px; border-radius: 999px;
+}
+.badge--pending { background: #fff4e0; color: var(--amber-deep); }
+.badge--done { background: #e6f4ec; color: var(--green); }
+.badge--failed { background: #fbeae8; color: var(--red); }
+.badge--minor { background: #e6f4ec; color: var(--green); }
+.badge--moderate { background: #fff4e0; color: var(--amber-deep); }
+.badge--major, .badge--total_loss { background: #fbeae8; color: var(--red); }
+
+/* ---- Misc ---- */
+.notice {
+  font-size: 13px; padding: 12px 14px; border-radius: 8px;
+  background: #fff4e0; color: var(--amber-deep);
+  border: 1px solid #f4dcb0; margin-top: 16px;
+}
+.error-text { color: var(--red); font-size: 13px; margin-top: 8px; }
+.spinner {
+  width: 16px; height: 16px; border: 2px solid rgba(255,255,255,.4);
+  border-top-color: #fff; border-radius: 50%;
+  animation: spin .7s linear infinite; display: inline-block;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+
+.fade-in { animation: fade .35s ease; }
+@keyframes fade { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+
+@media (max-width: 860px) {
+  .rail { display: none; }
+  .main { padding: 28px 20px; }
+  .grid, .addons, .layout-2col { grid-template-columns: 1fr; }
+  .result { position: static; }
+}
