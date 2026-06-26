@@ -1,7 +1,7 @@
 # Motor Insurance Portal — Phase 1 POC
 
 End-to-end vehicle insurance flow: **quote → documents → policy → claim**, with AI
-document extraction and damage assessment via AWS Bedrock (Claude vision).
+document extraction and damage assessment via the **Anthropic Claude API** (Claude vision).
 
 ## Architecture
 
@@ -11,35 +11,41 @@ document extraction and damage assessment via AWS Bedrock (Claude vision).
 │  Render Static Site │ ─────► │   Render Web Service      │
 │  Vite build, CDN    │        │   - quote engine          │
 └─────────────────────┘        │   - policy PDF (PDFKit)   │
-                               │   - claims + Socket.io     │
-                               └───────┬─────────┬──────────┘
-                                       │         │
-                            ┌──────────▼──┐  ┌───▼─────────────┐
-                            │ Render       │  │ AWS             │
-                            │ Postgres     │  │ S3 (uploads)    │
-                            │              │  │ Bedrock (Claude)│
-                            └──────────────┘  └─────────────────┘
+                               │   - claims + Socket.io    │
+                               │   - file storage          │
+                               └───────┬──────────┬─────────┘
+                                       │          │
+                            ┌──────────▼───┐  ┌───▼──────────────────┐
+                            │ Render        │  │ Anthropic Claude API │
+                            │ Postgres      │  │ api.anthropic.com    │
+                            │ - app data    │  │ Claude vision:       │
+                            │ - file blobs  │  │ doc extract + damage │
+                            └───────────────┘  └──────────────────────┘
 ```
 
 - **Quote engine** (`backend/src/services/quoteEngine.js`) — pure functions, TP slabs +
   OD on IDV, NCB, deductible, add-ons, GST. Rates live in `config/rates.js` (swap with
   the client's real rate card without touching logic).
-- **AI** (`bedrockService.js`) — RC, DL, previous policy extraction; inspection & claim
-  photo analysis. Wired up; activates the moment AWS env vars are set.
-- **Uploads** go straight to S3 (Render disk is ephemeral).
+- **AI** (`backend/src/services/claudeService.js`) — RC, DL, previous-policy extraction;
+  inspection & claim photo analysis. Calls `api.anthropic.com` directly via `fetch`
+  (model `claude-sonnet-4-6`), no SDK. Activates the moment `ANTHROPIC_API_KEY` is set.
+- **Uploads** are stored as binary blobs in Postgres (`file_storage` table) and served
+  via `/api/files/:id`. Render's disk is ephemeral, so storing in Postgres keeps the POC
+  self-contained — no AWS needed.
 
 ## Backend — local run
 
 ```bash
 cd backend
-cp .env.example .env      # fill DATABASE_URL; AWS vars optional locally
+cp .env.example .env      # fill DATABASE_URL; ANTHROPIC_API_KEY optional locally
 npm install
 npm run migrate           # applies schema.sql
 npm start                 # http://localhost:4000
 ```
 
-Without AWS vars set, upload endpoints return a clear 503 ("not configured") and the
-rest of the app works normally.
+Without `ANTHROPIC_API_KEY` set, uploads still succeed — the file is stored in Postgres
+and AI extraction is simply marked `pending` instead of running. The rest of the app
+works normally.
 
 ## Frontend — local run
 
@@ -62,11 +68,7 @@ After the first deploy, set these in the Render dashboard:
 |-----|-------|
 | `DATABASE_URL` | auto-wired from the Render database |
 | `FRONTEND_ORIGIN` | the static site URL (e.g. `https://vehicle-insurance-web.onrender.com`) |
-| `AWS_REGION` | e.g. `ap-south-1` |
-| `AWS_ACCESS_KEY_ID` | your key |
-| `AWS_SECRET_ACCESS_KEY` | your secret |
-| `S3_BUCKET` | your bucket name |
-| `BEDROCK_MODEL_ID` | a Claude vision model id enabled in your account |
+| `ANTHROPIC_API_KEY` | your key from `console.anthropic.com` |
 
 **Frontend service**
 | Var | Value |
@@ -82,6 +84,16 @@ external `DATABASE_URL`): `npm run migrate`.
   replace `config/rates.js` with the client's real tables when available.
 - This is a POC: payment is simulated (no gateway), and policy PDFs are demo documents.
 
+### Production hand-off (planned targets)
+The POC deliberately keeps everything inside Render + the Claude API. Before a production
+hand-off you'd typically swap two pieces — the interfaces are already isolated so the
+routes don't change:
+- **File storage**: replace `storageService.js` (Postgres blobs) with **AWS S3** or a
+  Render Disk. The `uploadBuffer` / `getFile` interface stays the same.
+- **AI transport**: the Claude calls in `claudeService.js` can be pointed at **AWS Bedrock**
+  instead of `api.anthropic.com` if the client standardises on AWS — same prompts, same
+  JSON output, only the transport changes.
+
 ## API reference (brief)
 
 | Method | Path | Purpose |
@@ -94,4 +106,3 @@ external `DATABASE_URL`): `npm run migrate`.
 | POST | `/api/claims` | Raise a claim |
 | POST | `/api/claims/:id/photo` | Upload accident photo + AI assessment |
 | PATCH| `/api/claims/:id/status` | Update claim status (emits Socket.io) |
-```
