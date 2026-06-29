@@ -22,14 +22,25 @@ const storage        = require("./services/storageService");
 const app    = express();
 const server = http.createServer(app);
 
-// CORS — allow the static-site frontend
-const allowedOrigin = process.env.FRONTEND_ORIGIN || "*";
-app.use(cors({ origin: allowedOrigin, credentials: true }));
+// CORS — allow one or more comma-separated frontend origins (FRONTEND_ORIGIN)
+const allowedOrigins = (process.env.FRONTEND_ORIGIN || "*")
+  .split(",")
+  .map((o) => o.trim().replace(/\/$/, "")) // tolerate spaces / trailing slashes
+  .filter(Boolean);
+
+function corsOriginCheck(origin, callback) {
+  // allow non-browser tools (no Origin header), a wildcard list, or any listed origin
+  if (!origin || allowedOrigins.includes("*") || allowedOrigins.includes(origin)) {
+    return callback(null, true); // reflects the caller's origin (valid with credentials)
+  }
+  return callback(new Error(`Origin ${origin} not allowed by CORS`));
+}
+app.use(cors({ origin: corsOriginCheck, credentials: true }));
 app.use(express.json({ limit: "2mb" }));
 
 // Socket.io
 const io = new Server(server, {
-  cors: { origin: allowedOrigin, credentials: true },
+  cors: { origin: corsOriginCheck, credentials: true },
 });
 io.on("connection", (socket) => {
   console.log("Client connected:", socket.id);

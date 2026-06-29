@@ -25,7 +25,7 @@ services:
           name: vehicle-insurance-db
           property: connectionString
       - key: FRONTEND_ORIGIN
-        value: https://vehicle-insurance-web.onrender.com   # update if Render appends a suffix to the name
+        value: https://vehicle-insurance-web-bco8.onrender.com,https://vehicle-insurance-web.onrender.com   # real URL first; comma-separated list supported
       - key: ANTHROPIC_API_KEY
         sync: false        # set in Render dashboard — get from console.anthropic.com
 
