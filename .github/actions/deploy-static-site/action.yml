@@ -1,0 +1,58 @@
+name: Deploy static site
+description: Publish a static build to S3 and CloudFront, check it, and restore the last good release if it is unhealthy.
+
+inputs:
+  role-arn:
+    description: IAM role to assume with GitHub OIDC. The job needs "id-token write" permission.
+    required: true
+  region:
+    description: Region of the S3 bucket.
+    default: ap-south-1
+  bucket:
+    description: S3 bucket name.
+    required: true
+  distribution-id:
+    description: CloudFront distribution id.
+    required: true
+  site-url:
+    description: Address to check after a release. Leave empty if GitHub's runners cannot reach the site.
+    default: ""
+  check-path:
+    description: For single-page apps, a deep link that must return index.html, such as /policy.
+    default: ""
+  hashed-prefix:
+    description: Folder whose file names change with their content (Vite uses "assets"). Set to "" if there is none.
+    default: assets
+  build-dir:
+    description: Folder that holds the finished build.
+    default: dist
+  release-id:
+    description: Name for this release.
+    default: ${{ github.sha }}
+  rollback-to:
+    description: Release id, or "previous". When set, nothing is uploaded and that release goes live again.
+    default: ""
+
+runs:
+  using: composite
+  steps:
+    - uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739 # v6.3.3
+      with:
+        role-to-assume: ${{ inputs.role-arn }}
+        aws-region: ${{ inputs.region }}
+    - shell: bash
+      env:
+        BUCKET: ${{ inputs.bucket }}
+        DISTRIBUTION_ID: ${{ inputs.distribution-id }}
+        SITE_URL: ${{ inputs.site-url }}
+        CHECK_PATH: ${{ inputs.check-path }}
+        HASHED_PREFIX: ${{ inputs.hashed-prefix }}
+        BUILD_DIR: ${{ inputs.build-dir }}
+        RELEASE_ID: ${{ inputs.release-id }}
+        ROLLBACK_TO: ${{ inputs.rollback-to }}
+      run: |
+        if [[ -n "$ROLLBACK_TO" ]]; then
+          "$GITHUB_ACTION_PATH/deploy.sh" rollback "$ROLLBACK_TO"
+        else
+          "$GITHUB_ACTION_PATH/deploy.sh" publish "$BUILD_DIR" "$RELEASE_ID"
+        fi
