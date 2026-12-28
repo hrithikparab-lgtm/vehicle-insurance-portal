@@ -38,7 +38,7 @@ jobs:
       - run: npm run build
         env:
           # Built into the public JavaScript, so never put a secret here.
-          VITE_API_BASE: ${{ vars.VITE_API_BASE || 'https://vehicle-insurance-api.onrender.com' }}
+          VITE_API_BASE: ${{ vars.VITE_API_BASE || 'https://vehicle-insurance-api-jigi.onrender.com' }}
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: site

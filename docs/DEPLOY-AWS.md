@@ -67,7 +67,7 @@ Until `AWS_DEPLOY_ROLE_ARN` exists, the deploy job is skipped.
 | `SITE_URL` | The address to check, such as `https://d111111abcdef8.cloudfront.net` |
 | `AWS_DEPLOY_ROLE_ARN` | Role ARN. Add this one last |
 | `AWS_REGION` | Optional, default `ap-south-1` |
-| `VITE_API_BASE` | Optional, default `https://vehicle-insurance-api.onrender.com` |
+| `VITE_API_BASE` | Optional, default `https://vehicle-insurance-api-jigi.onrender.com` |
 
 Before testing, add the CloudFront address to the API's `FRONTEND_ORIGIN` list. Otherwise the pages
 open but every API call is blocked.
