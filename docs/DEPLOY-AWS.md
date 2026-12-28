@@ -69,8 +69,8 @@ Until `AWS_DEPLOY_ROLE_ARN` exists, the deploy job is skipped.
 | `AWS_REGION` | Optional, default `ap-south-1` |
 | `VITE_API_BASE` | Optional, default `https://vehicle-insurance-api-jigi.onrender.com` |
 
-Before testing, add the CloudFront address to the API's `FRONTEND_ORIGIN` list. Otherwise the pages
-open but every API call is blocked.
+The deployment and its checks do not need the API. Without it the pages open but show no premium. To
+use the API from the new address, add that address to the API's `FRONTEND_ORIGIN` list.
 
 If the site is reachable only by VPN or from the office, leave `SITE_URL` empty. GitHub's runners
 cannot reach it, so only failed uploads are rolled back automatically.
