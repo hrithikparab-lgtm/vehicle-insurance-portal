@@ -1,0 +1,80 @@
+name: Website
+
+# Pull request: build only. Push to main: build and deploy to S3 + CloudFront.
+# Setup and rollback steps: docs/DEPLOY-AWS.md
+on:
+  pull_request:
+    paths: ["frontend/**", ".github/**"]
+  push:
+    branches: [main]
+    paths: ["frontend/**", ".github/**"]
+  workflow_dispatch:
+    inputs:
+      rollback_to:
+        description: 'Commit SHA of an earlier release, or "previous". Leave empty to deploy main.'
+        default: ""
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    if: ${{ !inputs.rollback_to }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+      - run: npm run build
+        env:
+          # Built into the public JavaScript, so never put a secret here.
+          VITE_API_BASE: ${{ vars.VITE_API_BASE || 'https://vehicle-insurance-api-jigi.onrender.com' }}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: site
+          path: frontend/dist
+          if-no-files-found: error
+          retention-days: 7
+
+  # Skipped until the AWS variables are added to the repository.
+  deploy:
+    needs: build
+    if: >-
+      ${{ !cancelled() && !failure() && github.event_name != 'pull_request'
+      && github.ref == 'refs/heads/main' && vars.AWS_DEPLOY_ROLE_ARN != '' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    concurrency:
+      group: deploy-web
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        if: ${{ !inputs.rollback_to }}
+        with:
+          name: site
+          path: dist
+      - uses: ./.github/actions/deploy-static-site
+        with:
+          role-arn: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+          region: ${{ vars.AWS_REGION || 'ap-south-1' }}
+          bucket: ${{ vars.S3_BUCKET }}
+          distribution-id: ${{ vars.CLOUDFRONT_DISTRIBUTION_ID }}
+          site-url: ${{ vars.SITE_URL }}
+          check-path: /policy
+          rollback-to: ${{ inputs.rollback_to }}
