@@ -60,7 +60,7 @@ Do not add a lifecycle rule that deletes files under `releases/`. Rollback needs
 This makes links such as `/policy` open the app instead of an error.
 
 1. Open **CloudFront > Functions > Create function**.
-2. Name it `spa-rewrite`, keep the runtime `cloudfront-js-2.0`, and create it.
+2. Name it `vehicle-insurance-spa-rewrite`, keep the runtime `cloudfront-js-2.0`, and create it.
 3. On the **Build** tab, replace the code with this, then choose **Save changes**:
 
 ```js
@@ -93,7 +93,7 @@ Now open the new distribution and check two things:
   slash at the end.
 - **Behaviors** tab: select the default behavior and choose **Edit**. **Viewer protocol policy** should
   be **Redirect HTTP to HTTPS**, and the cache policy `CachingOptimized`. Under **Function
-  associations**, set **Viewer request** to **CloudFront Functions** and `spa-rewrite`. Save.
+  associations**, set **Viewer request** to **CloudFront Functions** and `vehicle-insurance-spa-rewrite`. Save.
 
 Write down the **distribution id** (it starts with `E`) and the **distribution domain name** (it ends
 with `.cloudfront.net`). The address shows an "Access denied" error until the first deployment.
