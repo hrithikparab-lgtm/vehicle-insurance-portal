@@ -20,7 +20,7 @@ function Rail() {
   return (
     <aside className="rail">
       <div className="rail__brand">Motor<span>·</span>Cover</div>
-      <div className="rail__sub">Insurance portal — demo</div>
+      <div className="rail__sub">Insurance portal — demo, release 2</div>
       <ol className="steps">
         {STEPS.map((s, i) => {
           const state = i === currentIdx ? "active" : i < currentIdx ? "done" : "";
