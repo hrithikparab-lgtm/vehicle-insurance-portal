@@ -6,14 +6,14 @@ release and the run is marked failed. The API and database are not part of this 
 
 ## Before you start
 
-You need these permissions in the AWS account. An administrator can do steps 5 and 6 if you are not
-allowed to manage IAM.
+You need these permissions in the AWS account. If you are not allowed to manage IAM, ask an
+administrator to do steps 5 and 6.
 
 | Steps | What it does | Permissions |
 |---|---|---|
-| 1 and 4 | Create the bucket and edit its policy | Policy A below |
+| 1 and 4 | Create the bucket and edit its policy | AWS managed policy `AmazonS3FullAccess`, or the narrower policy A below |
 | 2 and 3 | Create the CloudFront function and distribution | AWS managed policy `CloudFrontFullAccess` |
-| 5 and 6 | Let GitHub sign in to AWS | `iam:CreateOpenIDConnectProvider`, `iam:CreatePolicy`, `iam:CreateRole`, `iam:AttachRolePolicy`, plus IAM read access. Usually an administrator |
+| 5 and 6 | Let GitHub sign in to AWS | `iam:CreateOpenIDConnectProvider`, `iam:CreateRole`, `iam:TagRole`, `iam:PutRolePolicy`, plus IAM read access |
 | 7 and 8 | Set variables and merge | Admin access to this GitHub repository. No AWS access |
 
 `CloudFrontFullAccess` covers every distribution in the account, not only this one.
@@ -35,6 +35,12 @@ use something like `COMPANY-vehicle-insurance-web`. Replace the words in capital
 `ACCOUNT_ID`, `DISTRIBUTION_ID`) wherever they appear below. The account id is the 12-digit number in
 the menu at the top right of the AWS console.
 
+**Tags.** This account requires two tags when a bucket or role is created: `ProjectName` and
+`ProjectOwner`. Type the keys exactly like that, and give each a value. Without both tags, creation
+fails with an access denied error, even if you have the right permissions.
+
+The account may be shared, so change only what you create here.
+
 AWS changes its console from time to time. If a label differs, look for the closest match.
 
 ## AWS setup (once per site)
@@ -43,8 +49,9 @@ AWS changes its console from time to time. If a label differs, look for the clos
 
 1. Open **S3**, and choose **Asia Pacific (Mumbai) ap-south-1** as the region at the top right.
 2. Choose **Create bucket** and enter the bucket name.
-3. Leave everything else as it is. **Block all public access** must stay on.
-4. Choose **Create bucket**. Leave the bucket empty, and do not turn on static website hosting.
+3. Under **Tags**, choose **Add new tag** twice and add `ProjectName` and `ProjectOwner`.
+4. Leave everything else as it is. **Block all public access** must stay on.
+5. Choose **Create bucket**. Leave the bucket empty, and do not turn on static website hosting.
 
 Do not add a lifecycle rule that deletes files under `releases/`. Rollback needs them.
 
@@ -116,7 +123,7 @@ it to match this one, so that CloudFront can read only the live site:
 }
 ```
 
-### 5. Add GitHub as an identity provider (administrator)
+### 5. Add GitHub as an identity provider
 
 An account needs this only once. Open **IAM > Identity providers**. If
 `token.actions.githubusercontent.com` is already listed, go to step 6. Otherwise:
@@ -126,10 +133,22 @@ An account needs this only once. Open **IAM > Identity providers**. If
 3. Audience: `sts.amazonaws.com`
 4. Choose **Add provider**.
 
-### 6. Create the role for GitHub (administrator)
+### 6. Create the role for GitHub
 
-First, the policy. Open **IAM > Policies > Create policy > JSON**, paste this, and name it
-`vehicle-insurance-web-deploy`:
+First, the role:
+
+1. Open **IAM > Roles > Create role** and choose **Web identity**.
+2. Identity provider: `token.actions.githubusercontent.com`. Audience: `sts.amazonaws.com`.
+3. GitHub organization: `hrithikparab-lgtm`. Repository: `vehicle-insurance-portal`. Branch: `main`.
+   Fill in all three, or other repositories or branches could use the role. Choose **Next**.
+4. On the permissions page, do not select a policy. Open **Permissions boundary**, choose to use a
+   boundary, and select the one your administrator gave you for GitHub deploy roles. It cannot be
+   left out. Choose **Next**.
+5. Name the role `github-deploy-vehicle-insurance-web`. The name must start with `github-deploy-`.
+6. Under **Tags**, add `ProjectName` and `ProjectOwner`, then choose **Create role**.
+
+Then give it its permissions. Open the role, choose **Add permissions > Create inline policy > JSON**,
+paste this, and name it `deploy`:
 
 ```json
 {
@@ -144,15 +163,10 @@ First, the policy. Open **IAM > Policies > Create policy > JSON**, paste this, a
 }
 ```
 
-Then the role:
+A permissions boundary is an upper limit. The role can do only what both this policy and the boundary
+allow, so the boundary must also allow these S3 and CloudFront actions.
 
-1. Open **IAM > Roles > Create role** and choose **Web identity**.
-2. Identity provider: `token.actions.githubusercontent.com`. Audience: `sts.amazonaws.com`.
-3. GitHub organization: `hrithikparab-lgtm`. Repository: `vehicle-insurance-portal`. Branch: `main`.
-   Fill in all three, or other repositories or branches could use the role.
-4. Choose **Next**, select the policy `vehicle-insurance-web-deploy`, and choose **Next**.
-5. Name the role `vehicle-insurance-web-deploy` and create it.
-6. Open the role, and check that the condition on its **Trust relationships** tab has these values:
+Last, check that the condition on the role's **Trust relationships** tab has these values:
 
 ```json
 "token.actions.githubusercontent.com:aud": "sts.amazonaws.com",
@@ -209,7 +223,8 @@ harmless there.
 | Message | Likely cause |
 |---|---|
 | `Not authorized to perform sts:AssumeRoleWithWebIdentity` | The role's trust condition does not match the repository or branch (step 6), or the provider is missing (step 5) |
-| `AccessDenied` on an S3 or CloudFront action | A wrong bucket, account or distribution id in the role's policy (step 6) |
+| Access denied when creating the bucket or role | A missing or misspelled tag. For the role, also a wrong name or a missing boundary (step 6) |
+| `AccessDenied` on an S3 or CloudFront action during a deployment | A wrong bucket, account or distribution id in the role's policy, or a boundary that does not allow the action (step 6) |
 | Site shows "Access denied" after a deployment | Origin path is not `/live` (step 3), or the bucket policy is wrong (step 4) |
 | `/policy does not return the app` | The function is not published or not attached (steps 2 and 3) |
 
