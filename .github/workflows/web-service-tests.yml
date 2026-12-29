@@ -1,0 +1,26 @@
+name: Web service pipeline tests
+
+# Tests the reusable web service pipeline on a throwaway Kubernetes cluster. Uses no AWS account.
+on:
+  pull_request:
+    paths: [".github/actions/deploy-web-service/**", ".github/workflows/web-service-tests.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: azure/setup-helm@2f5e7bc67f1f9972ab16657bb795f36d8f04de0e # v5.1.0
+        with:
+          version: v4.3.3 # Same as in the action
+      - run: kind create cluster --wait 120s
+      - run: .github/actions/deploy-web-service/test/run.sh
+        env:
+          LOAD_IMAGES: kind load docker-image

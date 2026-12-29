@@ -1,0 +1,95 @@
+name: Deploy web service
+description: Build an image, push it to ECR, release it to Kubernetes, and go back to the last good release if it is unhealthy.
+
+inputs:
+  role-arn:
+    description: IAM role to assume with GitHub OIDC. The job needs "id-token write" permission.
+    required: true
+  region:
+    description: AWS region.
+    default: ap-south-1
+  cluster:
+    description: EKS cluster name.
+    required: true
+  namespace:
+    description: The application's namespace. It must already exist.
+    required: true
+  service:
+    description: Service name, such as orders-api. Other pods in the namespace reach it at http://<service>.
+    required: true
+  ecr-repository:
+    description: ECR repository name, such as my-team/orders-api.
+    required: true
+  values-file:
+    description: The service's settings (port, health check, memory and so on).
+    required: true
+  secret-id:
+    description: Secrets Manager secret that holds the environment variables as JSON. Leave empty if there are none.
+    default: ""
+  context:
+    description: Folder to build.
+    default: .
+  dockerfile:
+    description: Path of the Dockerfile. Defaults to the one in the build folder.
+    default: ""
+  platform:
+    description: linux/amd64, or linux/arm64 if the cluster's nodes are Graviton (then use an ARM runner too).
+    default: linux/amd64
+  rollback-to:
+    description: Commit SHA of an earlier release, or "previous". When set, nothing is built.
+    default: ""
+
+runs:
+  using: composite
+  steps:
+    - uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739 # v6.3.3
+      with:
+        role-to-assume: ${{ inputs.role-arn }}
+        aws-region: ${{ inputs.region }}
+    - uses: azure/setup-helm@2f5e7bc67f1f9972ab16657bb795f36d8f04de0e # v5.1.0
+      with:
+        version: v4.3.3
+    - id: ecr
+      if: ${{ !inputs.rollback-to }}
+      uses: aws-actions/amazon-ecr-login@15fdc3795efecc68a4aa05050ee88d5461c1e549 # v2.2.1
+    # Tags are commit SHAs and never overwritten, so a repeated run reuses the image.
+    - id: image
+      if: ${{ !inputs.rollback-to }}
+      shell: bash
+      env:
+        IMAGE: ${{ steps.ecr.outputs.registry }}/${{ inputs.ecr-repository }}
+      run: |
+        echo "name=$IMAGE" >> "$GITHUB_OUTPUT"
+        if docker manifest inspect "$IMAGE:$GITHUB_SHA" > /dev/null 2>&1; then
+          echo "Image for $GITHUB_SHA already exists, so the build is skipped."
+          echo "exists=true" >> "$GITHUB_OUTPUT"
+        fi
+    - if: ${{ !inputs.rollback-to && steps.image.outputs.exists != 'true' }}
+      uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+    - if: ${{ !inputs.rollback-to && steps.image.outputs.exists != 'true' }}
+      uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+      with:
+        context: ${{ inputs.context }}
+        file: ${{ inputs.dockerfile }}
+        platforms: ${{ inputs.platform }}
+        push: true
+        provenance: false
+        tags: ${{ steps.image.outputs.name }}:${{ github.sha }}
+        cache-from: type=gha,scope=${{ inputs.service }}
+        cache-to: type=gha,scope=${{ inputs.service }},mode=max
+    - shell: bash
+      env:
+        CLUSTER: ${{ inputs.cluster }}
+        AWS_REGION: ${{ inputs.region }}
+        NAMESPACE: ${{ inputs.namespace }}
+        SERVICE: ${{ inputs.service }}
+        VALUES_FILE: ${{ inputs.values-file }}
+        SECRET_ID: ${{ inputs.secret-id }}
+        IMAGE: ${{ steps.image.outputs.name }}
+        ROLLBACK_TO: ${{ inputs.rollback-to }}
+      run: |
+        if [[ -n "$ROLLBACK_TO" ]]; then
+          "$GITHUB_ACTION_PATH/deploy.sh" rollback "$ROLLBACK_TO"
+        else
+          "$GITHUB_ACTION_PATH/deploy.sh" release "$GITHUB_SHA"
+        fi

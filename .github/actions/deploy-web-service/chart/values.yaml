@@ -1,0 +1,48 @@
+# Defaults. Each service overrides what it needs in its own values file.
+
+image:
+  repository: ""   # set by the pipeline
+  tag: ""          # set by the pipeline
+
+# The app must listen on 0.0.0.0 at $PORT. 10000 is Render's default too.
+port: 10000
+
+# A path that answers 200 when the app is ready, such as /health.
+# Empty only checks that the port is open.
+healthPath: ""
+
+# How long a new version may take to start before it counts as failed.
+startupSeconds: 300
+
+# How long a stopping pod may take to finish its requests.
+shutdownSeconds: 30
+
+replicas: 1
+
+# Runs once before each release, such as a database migration.
+# If it fails, the release stops and the old version keeps running.
+# Example: ["npm", "run", "migrate"]
+preDeployCommand: []
+
+# Settings that are not secret. Secrets go in Secrets Manager.
+env: {}
+
+# Filled by the pipeline from Secrets Manager. Never write values here.
+secretEnv: {}
+
+resources:
+  requests:
+    cpu: 50m
+    memory: 128Mi
+  limits:
+    memory: 512Mi
+
+# User id the app runs as. 1000 is the "node" user in the official Node image.
+runAsUser: 1000
+
+# Off until the cluster's load balancer is decided.
+ingress:
+  enabled: false
+  className: ""
+  host: ""
+  annotations: {}

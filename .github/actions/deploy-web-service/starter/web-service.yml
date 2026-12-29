@@ -1,0 +1,64 @@
+# Copy to .github/workflows/<service>.yml in the app's repo and edit the lines marked CHANGE.
+# Pull request: build only. Push to main: build, deploy, and go back if unhealthy.
+name: orders-api # CHANGE
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+    # For a repo with several services, add: paths: ["api/**", ".github/**"]
+  workflow_dispatch:
+    inputs:
+      rollback_to:
+        description: 'Commit SHA of an earlier release, or "previous". Leave empty to deploy main.'
+        default: ""
+
+permissions:
+  contents: read
+
+# One release at a time. If several pushes arrive, the newest one goes next.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  SERVICE: orders-api # CHANGE
+  NAMESPACE: orders # CHANGE
+  CONTEXT: . # CHANGE if the service is in a subfolder
+  PREFIX: my-team # CHANGE: first part of the ECR and Secrets Manager names
+
+jobs:
+  check:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: docker build "$CONTEXT"
+
+  # Skipped until the AWS variables are added to the repository.
+  deploy:
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && vars.AWS_DEPLOY_ROLE_ARN != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/deploy-web-service
+        with:
+          role-arn: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+          region: ${{ vars.AWS_REGION || 'ap-south-1' }}
+          cluster: ${{ vars.EKS_CLUSTER }}
+          namespace: ${{ env.NAMESPACE }}
+          service: ${{ env.SERVICE }}
+          ecr-repository: ${{ env.PREFIX }}/${{ env.SERVICE }}
+          values-file: deploy/${{ env.SERVICE }}.yaml
+          secret-id: ${{ env.PREFIX }}/${{ env.SERVICE }} # Remove this line if the app has no secrets
+          context: ${{ env.CONTEXT }}
+          rollback-to: ${{ inputs.rollback_to }}
