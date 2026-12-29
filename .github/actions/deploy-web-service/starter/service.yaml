@@ -1,0 +1,11 @@
+# Copy to deploy/<service>.yaml in the app's repo. All settings: chart/values.yaml
+port: 10000
+healthPath: /health
+env:
+  NODE_ENV: production
+resources:
+  requests:
+    cpu: 50m
+    memory: 128Mi
+  limits:
+    memory: 512Mi

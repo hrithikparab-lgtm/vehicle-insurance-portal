@@ -1,0 +1,68 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ .Release.Name }}
+  labels:
+    app.kubernetes.io/name: {{ .Release.Name }}
+spec:
+  replicas: {{ .Values.replicas }}
+  revisionHistoryLimit: 3
+  progressDeadlineSeconds: {{ add .Values.startupSeconds 30 }}
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: {{ .Release.Name }}
+  # The old pod keeps serving until the new one is healthy.
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 1
+      maxUnavailable: 0
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: {{ .Release.Name }}
+        release-tag: {{ .Values.image.tag | quote }}
+      annotations:
+        # Restarts the app when only its secrets changed.
+        secret-version: {{ .Values.secretEnv | toJson | sha256sum | trunc 16 | quote }}
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      terminationGracePeriodSeconds: {{ add .Values.shutdownSeconds 5 }}
+      securityContext:
+        {{- include "podSecurity" . | nindent 8 }}
+      containers:
+        - name: app
+          image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: http
+              containerPort: {{ .Values.port }}
+          env:
+            {{- include "env" . | nindent 12 }}
+          {{- if .Values.secretEnv }}
+          envFrom:
+            - secretRef:
+                name: {{ .Release.Name }}-env
+          {{- end }}
+          startupProbe:
+            {{- include "probe" . | nindent 12 }}
+            periodSeconds: 5
+            failureThreshold: {{ max 1 (div .Values.startupSeconds 5) }}
+          readinessProbe:
+            {{- include "probe" . | nindent 12 }}
+            periodSeconds: 5
+          # Render also restarts a service after about a minute of failed checks.
+          livenessProbe:
+            {{- include "probe" . | nindent 12 }}
+            periodSeconds: 10
+            failureThreshold: 6
+          # Lets the load balancer stop sending requests before the app shuts down.
+          lifecycle:
+            preStop:
+              sleep:
+                seconds: 5
+          resources:
+            {{- toYaml .Values.resources | nindent 12 }}
+          securityContext:
+            {{- include "containerSecurity" . | nindent 12 }}
